@@ -106,6 +106,43 @@ textarea{width:100%;background:#3a403c;color:#f5f6f2;border:1px solid #68736b;bo
 .lock input{width:100%;background:#fff;color:#26312b;border:1px solid #c9d0ca;border-radius:11px;padding:12px;font:16px/1.3 inherit;margin-top:12px;letter-spacing:.04em}
 .lock label{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px;color:#4f5a53}
 .lock .err{color:#8a3b2c;font-size:14px;min-height:20px;margin-top:8px}
+.modal{position:fixed;inset:0;z-index:20;background:rgba(10,12,11,.72);display:flex;align-items:flex-end;justify-content:center}
+.modal[hidden]{display:none}
+.viewer{background:#fff;color:#141821;width:min(100%,560px);min-height:88vh;border-radius:22px 22px 0 0;padding:16px 18px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center}
+.sheet{background:var(--bg);color:#f1f3ef;width:min(100%,560px);max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:16px 16px calc(22px + env(safe-area-inset-bottom))}
+.vtop{width:100%;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}
+.vtop b{display:block;font-size:17px}
+.vtop span{font-size:13.5px;color:#5a6172}
+.vtop.dark span{color:#c6ccc7}
+.vx{border:1px solid #c9d0ca;background:transparent;border-radius:12px;padding:8px 12px;min-height:40px;cursor:pointer;flex:none}
+.vtop.dark .vx{border-color:#5b625d}
+.vcode{width:min(86vw,62vh,460px);margin:8px auto 0}
+.vcode svg{display:block;width:100%;height:auto}
+.vcode.wide{width:100%}
+.vcode.wide img{display:block;width:100%;height:auto;image-rendering:pixelated}
+.vcode.small{width:180px;background:#fff;padding:8px;border-radius:12px;margin:8px 0}
+.vtext{font-size:12px;color:#68716b;word-break:break-all;text-align:center;margin:10px 0 0;max-width:460px}
+.vhint{font-size:13.5px;color:#5a6172;margin:14px 0 0;text-align:center}
+.vmsg{font-size:15px;color:#26312b;text-align:center;max-width:420px;margin:20px auto 0}
+.viewer .acts{justify-content:center}
+.viewer .btn{color:#141821;border-color:#c9d0ca}
+.viewer .btn.action{color:#fff;border-color:#64746a}
+.vnav{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;justify-content:center}
+.codes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.cchip{display:grid;justify-items:start;gap:1px;background:#eef1eb;color:#26312b;border:0;border-radius:12px;padding:8px 12px;min-height:44px;cursor:pointer;text-align:left;font-size:13.5px}
+.cchip b{font-size:12px;color:#21643a}
+.cchip.me{outline:2px solid var(--green)}
+.cchip.todo{background:#3a403c;color:#eef1eb}
+.cchip.todo b{color:var(--salmon)}
+.cchip small{font-size:11.5px;color:var(--salmon)}
+.fl[hidden]{display:none}
+.fl{display:block;margin-top:12px;font-size:13.5px;color:#c6ccc7}
+.fl select,.fl input{display:block;width:100%;margin-top:6px;background:#3a403c;color:#f5f6f2;border:1px solid #68736b;border-radius:11px;padding:11px;font:16px/1.3 inherit}
+.impout{margin-top:12px}
+.impout .prev{max-width:100%;max-height:220px;border-radius:10px;display:block}
+.ok-t{color:var(--green);font-size:14px;margin:6px 0 0}
+.warn-t{color:var(--salmon);font-size:14px;margin:6px 0 0}
+.btn[disabled]{opacity:.5}
 </style>
 </head>
 <body>
@@ -120,13 +157,15 @@ textarea{width:100%;background:#3a403c;color:#f5f6f2;border:1px solid #68736b;bo
  <main class="content" id="main"></main>
 </div>
 <nav class="bottom" id="nav" aria-label="Giorni" hidden></nav>
+<div id="modal" class="modal" hidden></div>
+<script src="./vendor/qrcode.min.js"></script>
 
 <script>
 (function(){
 /* Tutti i dati del viaggio stanno cifrati in data.enc.json (AES-GCM, chiave da PBKDF2).
    Il token si inserisce una volta e resta solo in questo telefono. */
-var KS='bcn26',KT='bcn26-token';
-var TRIP,GRP,T,D,NAMES,START,PRE,NOTES;
+var KS='bcn26',KT='bcn26-token',DATA_URL='./trips/barcellona.enc.json';
+var TRIP,GRP,T,D,NAMES,START,PRE,NOTES,TZ='Europe/Rome';
 function load(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
 function put(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function drop(k){try{localStorage.removeItem(k)}catch(e){}}
@@ -137,7 +176,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 function b64(s){var bin=atob(s),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u}
 
 function decrypt(token){
- return fetch('./data.enc.json',{cache:'no-cache'}).then(function(r){if(!r.ok)throw new Error('net');return r.json()}).then(function(box){
+ return fetch(DATA_URL,{cache:'no-cache'}).then(function(r){if(!r.ok)throw new Error('net');return r.json()}).then(function(box){
   var enc=new TextEncoder();
   return crypto.subtle.importKey('raw',enc.encode(token),'PBKDF2',false,['deriveKey']).then(function(base){
    return crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(box.salt),iterations:box.it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt'])
@@ -153,7 +192,7 @@ function lockScreen(msg){
 function unlock(token,remember){
  decrypt(token).then(function(data){
   if(remember)put(KT,token);
-  TRIP=data.trip;GRP=data.grp;T=data.t;D=data.d;NAMES=data.names;START=data.start;PRE=data.pre;NOTES=data.notes||{};
+  TRIP=data.trip;GRP=data.grp;T=data.t;D=data.d;NAMES=data.names;START=data.start;PRE=data.pre;NOTES=data.notes||{};TZ=data.tz||TZ;
   document.getElementById('tagline').textContent=data.tagline;
   document.getElementById('nav').hidden=false;
   render(true);
@@ -166,11 +205,9 @@ function people(){return NAMES}
 function who(){var w=store.who;return NAMES.some(function(p){return p[0]===w})?w:NAMES[0][0]}
 function me(){var w=who();return NAMES.filter(function(p){return p[0]===w})[0]}
 function grp(){return me()[2]}
-function tick(id){var t=T[id];t.links=t.links||[];return t}
-function tkSt(id){return store.tk[id]||T[id].st}
 function mins(h){var a=h.split(':');return (+a[0])*60+(+a[1])}
 function dur(m){return m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+m%60+' min':'')}
-function clock(){var f=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});var o={};f.formatToParts(new Date()).forEach(function(p){o[p.type]=p.value});return{date:o.year+'-'+o.month+'-'+o.day,min:(+o.hour)*60+(+o.minute)}}
+function clock(){var f=new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});var o={};f.formatToParts(new Date()).forEach(function(p){o[p.type]=p.value});return{date:o.year+'-'+o.month+'-'+o.day,min:(+o.hour)*60+(+o.minute)}}
 function vis(d){var g=grp();return d.it.filter(function(x){return !x[8]||x[8]===g}).sort(function(a,b){return mins(a[1])-mins(b[1])})}
 
 function nowInfo(){
@@ -182,11 +219,86 @@ function nowInfo(){
  var items=vis(D[di]),cur=null,nx=null;
  for(var i=0;i<items.length;i++){if(mins(items[i][1])<=c.min)cur=items[i];else{nx=items[i];break}}
  return{c:c,di:di,cur:cur,nx:nx,k:(cur?'Adesso':'Oggi')+' · '+D[di].lab+' '+D[di].n,t:cur?cur[2]:'Si comincia alle '+items[0][1],n:nx?'Dopo: <b>'+esc(nx[1])+'</b> '+esc(nx[2])+' · tra '+esc(dur(mins(nx[1])-c.min)):'Ultima tappa della giornata.'}}
+/* ---- Codici: QR e codici a barre dentro l'app ---- */
+var KC='bcn26-codes',KX='bcn26-extra';
+var LOC=load(KC)||{},EXTRA=load(KX)||{};
+function allIds(){return Object.keys(T).concat(Object.keys(EXTRA).filter(function(k){return !T[k]}))}
+function tick(id){var t=T[id]||EXTRA[id]||{name:id,links:[]};t.links=t.links||[];return t}
+function tkSt(id){return store.tk[id]||tick(id).st||'ok'}
+function codesFor(id){
+ var loc=LOC[id]||[],base=(tick(id).codes||[]).filter(function(c){return !(c.kind==='url'&&loc.some(function(l){return l.who&&l.who===c.who}))});
+ return base.concat(loc)}
+function myIdx(cs){var w=who();for(var i=0;i<cs.length;i++)if(cs[i].who===w)return i;for(i=0;i<cs.length;i++)if(!cs[i].who)return i;return -1}
 function tkBtn(id){if(!id)return '';var s=tkSt(id);return '<button class="btn '+(s==='ok'?'ok':s==='buy'?'buy':'')+'" data-go="'+id+'">'+(s==='ok'?'Biglietto preso':s==='buy'?'Da prendere':'Facoltativo')+'</button>'}
-function qrBtn(id){var t=id&&tick(id);if(!t||!t.qr||!t.qr[who()])return '';return '<a class="btn ok" href="'+esc(t.qr[who()])+'" target="_blank" rel="noopener">Il mio QR</a>'}
+function qrBtn(id){if(!id)return '';var cs=codesFor(id),i=myIdx(cs);if(i<0)return '';var c=cs[i];return '<button class="btn ok" data-view-code="'+id+'" data-i="'+i+'">'+(c.kind==='img'?'Codice':'Il mio QR')+'</button>'}
+
+function qrSvg(text){
+ if(!window.qrcode)return '<p class="vmsg">Generatore QR non caricato: ricarica la pagina con la connessione.</p>';
+ try{qrcode.stringToBytes=qrcode.stringToBytesFuncs['UTF-8']}catch(e){}
+ var q=qrcode(0,'M');q.addData(text,'Byte');q.make();return q.createSvgTag({margin:2,scalable:true})}
+
+var wake=null;
+function holdScreen(on){try{if(on&&navigator.wakeLock&&!wake)navigator.wakeLock.request('screen').then(function(w){wake=w}).catch(function(){});if(!on&&wake){wake.release();wake=null}}catch(e){}}
+function modal(html){var m=document.getElementById('modal');m.innerHTML=html;m.hidden=false;document.body.style.overflow='hidden'}
+function closeModal(){var m=document.getElementById('modal');m.hidden=true;m.innerHTML='';document.body.style.overflow='';holdScreen(false)}
+
+function openViewer(id,i){
+ var cs=codesFor(id);if(!cs.length)return;i=Math.max(0,Math.min(cs.length-1,+i||0));var c=cs[i],t=tick(id);
+ var body=c.kind==='qr'?'<div class="vcode">'+qrSvg(c.text)+'</div><p class="vtext">'+esc(c.text.length>80?c.text.slice(0,80)+'…':c.text)+'</p>'
+  :c.kind==='img'?'<div class="vcode wide"><img src="'+esc(c.src)+'" alt="Codice"></div>'
+  :'<p class="vmsg">Questo QR non è ancora dentro l\'app. Fai uno screenshot del QR dall\'email e importalo: da lì in poi si vede anche offline.</p><div class="acts"><button class="btn action" data-import="'+id+'" data-who-imp="'+esc(c.who||'')+'">Importa screenshot</button>'+(c.url?'<a class="btn" href="'+esc(c.url)+'" target="_blank" rel="noopener">Apri l\'originale</a>':'')+'</div>';
+ modal('<div class="viewer" role="dialog" aria-label="Biglietto"><div class="vtop"><div><b>'+esc(t.name)+'</b><span>'+esc(c.label||'')+(cs.length>1?' · '+(i+1)+' di '+cs.length:'')+'</span></div><button class="vx" data-close aria-label="Chiudi">Chiudi</button></div>'
+  +body+(c.kind!=='url'?'<p class="vhint">Alza la luminosità al massimo prima di mostrarlo.</p>':'')
+  +(cs.length>1?'<div class="vnav"><button class="btn" data-view-code="'+id+'" data-i="'+(i-1+cs.length)%cs.length+'">‹ Precedente</button><button class="btn" data-view-code="'+id+'" data-i="'+(i+1)%cs.length+'">Successivo ›</button></div>':'')
+  +((LOC[id]||[]).indexOf(c)>=0?'<div class="vnav"><button class="btn" data-del-code="'+id+'" data-li="'+(LOC[id]||[]).indexOf(c)+'">Elimina questo codice</button></div>':'')
+  +'</div>');
+ if(c.kind!=='url')holdScreen(true)}
+
+/* Import: legge un QR da foto o screenshot (jsQR), oppure tiene l'immagine se non è un QR */
+function needJsQR(){return new Promise(function(ok,ko){if(window.jsQR)return ok();var s=document.createElement('script');s.src='./vendor/jsQR.min.js';s.onload=function(){ok()};s.onerror=ko;document.head.appendChild(s)})}
+function readImage(file){return new Promise(function(ok,ko){var u=URL.createObjectURL(file),im=new Image();im.onload=function(){ok(im)};im.onerror=ko;im.src=u})}
+function scan(im){
+ var sizes=[1600,1000,2400,700];
+ for(var k=0;k<sizes.length;k++){var s=Math.min(1,sizes[k]/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.max(1,Math.round(im.naturalWidth*s)),h=Math.max(1,Math.round(im.naturalHeight*s));
+  var cv=document.createElement('canvas');cv.width=w;cv.height=h;var g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(im,0,0,w,h);
+  var r=jsQR(g.getImageData(0,0,w,h).data,w,h,{inversionAttempts:'attemptBoth'});if(r&&r.data)return r.data}
+ return null}
+function asJpeg(im){var s=Math.min(1,1400/Math.max(im.naturalWidth,im.naturalHeight)),cv=document.createElement('canvas');cv.width=Math.round(im.naturalWidth*s);cv.height=Math.round(im.naturalHeight*s);var g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(im,0,0,cv.width,cv.height);return cv.toDataURL('image/jpeg',.85)}
+
+var pending=null;
+function openImporter(id,whoId){
+ pending=null;
+ var opts=allIds().map(function(k){return '<option value="'+esc(k)+'"'+(k===id?' selected':'')+'>'+esc(tick(k).name)+'</option>'}).join('')+'<option value="__new">Nuovo biglietto…</option>';
+ var ppl='<option value="">Per tutti</option>'+people().map(function(p){return '<option value="'+esc(p[0])+'"'+(p[0]===(whoId===undefined?who():whoId)?' selected':'')+'>'+esc(p[1])+'</option>'}).join('');
+ modal('<div class="sheet" role="dialog" aria-label="Aggiungi codice"><div class="vtop dark"><div><b>Aggiungi un QR</b><span>Da foto o screenshot</span></div><button class="vx" data-close>Chiudi</button></div>'
+  +'<label class="fl">Biglietto<select id="imp-t">'+opts+'</select></label><label class="fl" id="imp-nw" hidden>Nome del biglietto<input id="imp-name" placeholder="Es. Casa Batlló 10:30"></label>'
+  +'<label class="fl">Di chi è<select id="imp-w">'+ppl+'</select></label>'
+  +'<label class="fl">Immagine<input type="file" id="imp-f" accept="image/*"></label><div id="imp-out" class="impout"></div>'
+  +'<div class="acts"><button class="btn action" id="imp-save" disabled>Salva</button></div></div>')}
+
+function importFile(file){
+ var out=document.getElementById('imp-out'),btn=document.getElementById('imp-save');out.textContent='Leggo il codice…';btn.disabled=true;
+ Promise.all([needJsQR(),readImage(file)]).then(function(r){var im=r[1],txt=null;try{txt=scan(im)}catch(e){}
+  if(txt){pending={kind:'qr',text:txt};out.innerHTML='<div class="vcode small">'+qrSvg(txt)+'</div><p class="ok-t">QR letto. Lo salvo ricreato dentro l\'app.</p>'}
+  else{pending={kind:'img',src:asJpeg(im)};out.innerHTML='<img class="prev" src="'+pending.src+'" alt=""><p class="warn-t">Non ho trovato un QR leggibile: salvo l\'immagine così com\'è (va bene anche per codici a barre). Se è un QR, ritaglialo meglio e riprova.</p>'}
+  btn.disabled=false}).catch(function(){out.textContent='Non riesco ad aprire l\'immagine.'})}
+
+function saveImport(){
+ if(!pending)return;var tid=document.getElementById('imp-t').value,w=document.getElementById('imp-w').value;
+ if(tid==='__new'){var nm=(document.getElementById('imp-name').value||'').trim()||'Biglietto';tid='x'+Date.now().toString(36);EXTRA[tid]={name:nm,when:'Aggiunto da questo telefono',st:'ok',links:[]};put(KX,EXTRA)}
+ var lab=w?(people().filter(function(p){return p[0]===w})[0]||[0,''])[1]:'Per tutti';
+ var c={label:lab,kind:pending.kind};if(w)c.who=w;if(pending.kind==='qr')c.text=pending.text;else c.src=pending.src;
+ (LOC[tid]=LOC[tid]||[]).push(c);put(KC,LOC);
+ if(tkSt(tid)==='buy')store.tk[tid]='ok';save();
+ closeModal();view='tix';render();var el=document.getElementById('tk-'+tid);if(el)el.scrollIntoView({block:'start'})}
+
+/* Condivisione tra telefoni: solo i QR aggiunti, come testo da copiare e incollare */
+function exportCodes(){var o={v:1,codes:{},extra:EXTRA};Object.keys(LOC).forEach(function(k){o.codes[k]=LOC[k].filter(function(c){return c.kind==='qr'})});return JSON.stringify(o)}
+function importCodes(txt){var o=JSON.parse(txt);if(!o||!o.codes)throw 0;Object.keys(o.extra||{}).forEach(function(k){if(!EXTRA[k])EXTRA[k]=o.extra[k]});
+ Object.keys(o.codes).forEach(function(k){var arr=LOC[k]=LOC[k]||[];o.codes[k].forEach(function(c){if(!arr.some(function(a){return a.text===c.text}))arr.push(c)});if(tkSt(k)==='buy')store.tk[k]='ok'});put(KC,LOC);put(KX,EXTRA);save()}
 
 var view=null;
-function counts(){var ok=0,buy=0;Object.keys(T).forEach(function(id){var s=tkSt(id);if(s==='ok')ok++;else if(s==='buy')buy++});return{ok:ok,buy:buy}}
+function counts(){var ok=0,buy=0;allIds().forEach(function(id){var s=tkSt(id);if(s==='ok')ok++;else if(s==='buy')buy++});return{ok:ok,buy:buy}}
 
 function renderNow(ni,d){
  var items=d?vis(d):[],done=0;items.forEach(function(x){if(store.st[x[0]]==='done')done++});
@@ -195,8 +307,8 @@ function renderNow(ni,d){
   +'<div class="rule"></div><div class="stats"><div><span>Tappe fatte</span><b>'+(d?done+'/'+items.length:'–')+'</b></div><div><span>Biglietti presi</span><b>'+c.ok+'</b></div><div><span>Da prendere</span><b>'+c.buy+'</b></div></div></section>'}
 
 function renderDay(d,ni){
- var items=vis(d),today=ni.di!==undefined&&D[ni.di]===d,before=ni.di!==undefined&&D.indexOf(d)<ni.di;
- var h=renderNow(ni,d)+'<h2 class="dayhead">'+esc(d.lab+' '+d.n+' · '+d.ttl)+'</h2><p class="daysub">'+esc(d.p)+(d.id==='sab'?' Programma di '+esc(GRP[grp()])+'.':'')+'</p><div class="list">';
+ var items=vis(d),today=ni.di!==undefined&&D[ni.di]===d,before=ni.di!==undefined&&D.indexOf(d)<ni.di,split=d.it.some(function(x){return x[8]});
+ var h=renderNow(ni,d)+'<h2 class="dayhead">'+esc(d.lab+' '+d.n+' · '+d.ttl)+'</h2><p class="daysub">'+esc(d.p)+(split&&GRP[grp()]?' Programma di '+esc(GRP[grp()])+'.':'')+'</p><div class="list">';
  items.forEach(function(x){
   var id=x[0],t=x[1],ttl=x[2],mv=x[3],cost=x[4],tk=x[5],info=x[6],mq=x[7],g=x[8],s=store.st[id]||'todo';
   var isCur=today&&ni.cur===x,isNx=today&&ni.nx===x,past=before||(today&&mins(t)<ni.c.min&&!isCur);
@@ -212,20 +324,21 @@ function renderDay(d,ni){
  return h}
 
 function renderTix(ni){
- var h=renderNow(ni,null);
-  [['buy','Da prendere'],['ok','Presi'],['opt','Facoltativi']].forEach(function(gr){
-  var ids=Object.keys(T).filter(function(id){return tkSt(id)===gr[0]});if(!ids.length)return;
+ var h=renderNow(ni,null)+'<div class="acts" style="margin:0 0 4px"><button class="btn action" data-import="">+ Aggiungi un QR</button></div>';
+ [['buy','Da prendere'],['ok','Presi'],['opt','Facoltativi']].forEach(function(gr){
+  var ids=allIds().filter(function(id){return tkSt(id)===gr[0]});if(!ids.length)return;
   h+='<div class="grp"><h3>'+gr[1]+'</h3><small>'+ids.length+'</small></div>';
-  ids.forEach(function(id){var t=tick(id),s=tkSt(id);
-   h+='<section class="tk" id="tk-'+id+'"><h3>'+esc(t.name)+'</h3><p class="when">'+esc(t.when)+'</p>'
+  ids.forEach(function(id){var t=tick(id),s=tkSt(id),cs=codesFor(id);
+   h+='<section class="tk" id="tk-'+id+'"><h3>'+esc(t.name)+'</h3><p class="when">'+esc(t.when||'')+'</p>'
     +(t.code?'<p class="code">'+esc(t.code)+'<small>'+esc(t.codeL||'Codice')+(t.code2?' · '+esc(t.code2):'')+'</small></p>':'')
-    +(t.bar?'<div class="bar"><img src="'+esc(t.bar)+'" alt="Codice a barre"></div>':'')
-    +(t.qr?'<div class="qrs">'+people().filter(function(p){return t.qr[p[0]]}).map(function(p){return '<a class="qr'+(p[0]===who()?' me':'')+'" href="'+esc(t.qr[p[0]])+'" target="_blank" rel="noopener"><img src="'+esc(t.qr[p[0]])+'" alt="QR di '+esc(p[1])+'" loading="lazy">'+esc(p[1])+'</a>'}).join('')+'</div>':'')
+    +(cs.length?'<div class="codes">'+cs.map(function(c,i){return '<button class="cchip'+(c.who===who()?' me':'')+(c.kind==='url'?' todo':'')+'" data-view-code="'+id+'" data-i="'+i+'"><b>'+(c.kind==='img'?'Codice':'QR')+'</b>'+esc(c.label||'')+(c.kind==='url'?'<small>da importare</small>':'')+'</button>'}).join('')+'</div>':'')
     +(t.d?'<p class="d">'+esc(t.d)+'</p>':'')
-    +'<div class="acts">'+(t.code?'<button class="btn" data-copy="'+esc(t.code)+'">Copia codice</button>':'')
+    +'<div class="acts">'+'<button class="btn" data-import="'+esc(id)+'">+ QR</button>'+(t.code?'<button class="btn" data-copy="'+esc(t.code)+'">Copia codice</button>':'')
     +t.links.map(function(l){return '<a class="btn" href="'+esc(l[1])+'" target="_blank" rel="noopener">'+esc(l[0])+'</a>'}).join('')
     +(s!=='ok'?'<button class="btn action" data-tk="'+id+'" data-v="ok">Segna come preso</button>':(store.tk[id]==='ok'?'<button class="btn" data-tk="'+id+'" data-v="">Annulla “preso”</button>':''))+'</div></section>'})});
- h+='<div class="foot"><p>Emergenze in Spagna: 112.</p><p>Spunte e biglietti segnati restano solo su questo telefono.</p><p><button class="btn" id="logout">Esci e dimentica il token</button></p></div>';
+ h+='<div class="foot"><p><b>Condividi i QR aggiunti</b> con gli altri telefoni: copia il testo, mandalo su WhatsApp, e chi lo riceve lo incolla qui.</p>'
+  +'<div class="acts"><button class="btn" id="exp">Copia i QR aggiunti</button></div><textarea id="impt" placeholder="Incolla qui i QR ricevuti"></textarea><div class="acts"><button class="btn" id="impgo">Aggiungi i QR incollati</button></div>'
+  +'<p style="margin-top:16px">Emergenze in Spagna: 112.</p><p>Spunte, biglietti segnati e QR aggiunti restano su questo telefono.</p><p><button class="btn" id="logout">Esci e dimentica il token</button></p></div>';
  return h}
 
 function render(scroll){
@@ -244,14 +357,27 @@ function render(scroll){
 }
 
 document.addEventListener('click',function(e){
+ if(e.target.closest('[data-close]')||e.target.id==='modal'){closeModal();return}
+ var vc=e.target.closest('[data-view-code]');if(vc){openViewer(vc.dataset.viewCode,vc.dataset.i);return}
+ var im=e.target.closest('[data-import]');if(im){openImporter(im.dataset.import,im.dataset.whoImp);return}
+ var dc=e.target.closest('[data-del-code]');if(dc){var arr=LOC[dc.dataset.delCode]||[];arr.splice(+dc.dataset.li,1);put(KC,LOC);closeModal();render();return}
+ if(e.target.id==='imp-save'){saveImport();return}
  var b=e.target.closest('[data-s]');if(b){if(b.dataset.s==='todo')delete store.st[b.dataset.id];else store.st[b.dataset.id]=b.dataset.s;save();render();return}
  var w=e.target.closest('[data-who]');if(w){store.who=w.dataset.who;save();render();return}
  var v=e.target.closest('[data-view]');if(v){view=v.dataset.view;render(true);if(view==='tix'||!document.querySelector('.item.cur'))window.scrollTo(0,0);return}
  var g=e.target.closest('[data-go]');if(g){view='tix';render();var el=document.getElementById('tk-'+g.dataset.go);if(el)el.scrollIntoView({block:'start'});return}
  var t=e.target.closest('[data-tk]');if(t){if(t.dataset.v)store.tk[t.dataset.tk]=t.dataset.v;else delete store.tk[t.dataset.tk];save();render();return}
- var cp=e.target.closest('[data-copy]');if(cp){var txt=cp.dataset.copy;try{navigator.clipboard.writeText(txt).then(function(){cp.textContent='Copiato';setTimeout(function(){cp.textContent='Copia codice'},1500)},function(){cp.textContent=txt})}catch(err){cp.textContent=txt}return}
+ var cp=e.target.closest('[data-copy]');if(cp){copyText(cp,cp.dataset.copy,'Copia codice');return}
+ if(e.target.id==='exp'){copyText(e.target,exportCodes(),'Copia i QR aggiunti');return}
+ if(e.target.id==='impgo'){try{importCodes(document.getElementById('impt').value);render()}catch(err){e.target.textContent='Testo non valido'}return}
  if(e.target.id==='logout'){drop(KT);location.reload()}
 });
+function copyText(el,txt,lab){try{navigator.clipboard.writeText(txt).then(function(){el.textContent='Copiato';setTimeout(function(){el.textContent=lab},1500)},function(){el.textContent='Copia non riuscita'})}catch(err){el.textContent='Copia non riuscita'}}
+document.addEventListener('change',function(e){
+ if(e.target.id==='imp-f'&&e.target.files&&e.target.files[0])importFile(e.target.files[0]);
+ if(e.target.id==='imp-t')document.getElementById('imp-nw').hidden=e.target.value!=='__new';
+});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!document.getElementById('modal').hidden)closeModal()});
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&D)render()});
 var hashTok=null;
 if(location.hash.indexOf('#t=')===0){hashTok=decodeURIComponent(location.hash.slice(3));try{history.replaceState(null,'',location.pathname+location.search)}catch(e){location.hash=''}}
