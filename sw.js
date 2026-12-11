@@ -2,7 +2,7 @@
    App e dati: rete per prima, cache come scorta, così funziona anche senza campo.
    Immagini esterne: cache per prima, così dopo averle viste una volta
    restano disponibili offline. Cambiando CACHE si butta via la copia vecchia. */
-var CACHE = "bcn26-v5";
+var CACHE = "bcn26-v6";
 var ASSETS = ["./", "./index.html", "./trips/barcellona.enc.json", "./vendor/qrcode.min.js", "./vendor/jsQR.min.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", function (e) {

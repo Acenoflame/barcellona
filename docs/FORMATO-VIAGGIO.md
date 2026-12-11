@@ -23,7 +23,8 @@ elenco di giorni basta riempire questi campi.
   "names": [["anna", "Anna", "a"], ["bruno", "Bruno", "a"], ["carla", "Carla", "b"]],
   "grp": { "a": "Anna e Bruno", "b": "Carla" },
   "d": [ /* giorni, vedi sotto */ ],
-  "t": { /* biglietti, vedi sotto */ }
+  "t": { /* biglietti, vedi sotto */ },
+  "fl": [ /* voli, facoltativo, vedi sotto */ ]
 }
 ```
 
@@ -88,3 +89,35 @@ Tipi di `codes`:
 
 I QR aggiunti dal telefono stanno solo lì (`localStorage`); per metterli nel file
 del viaggio si copiano con "Copia i QR aggiunti" e si uniscono in `codes`.
+
+## Voli (`fl`, facoltativo)
+
+Ogni volo compare in cima all'app da 30 ore prima della partenza a 2 ore dopo
+l'arrivo, con il conto alla rovescia, l'ultimo stato controllato e i pulsanti per
+lo stato in tempo reale.
+
+```json
+"fl": [
+  {
+    "tk": "volo1",
+    "lab": "Andata · ven 5",
+    "air": "Compagnia",
+    "no": "XX 1234",
+    "from": "Malpensa T1",
+    "to": "Lisbona T1",
+    "dep": "2027-03-05T09:30:00+01:00",
+    "arr": "2027-03-05T11:15:00+00:00",
+    "live": "https://www.flightstats.com/v2/flight-tracker/XX/1234?year=2027&month=3&date=5",
+    "fr24": "https://www.flightradar24.com/data/flights/xx1234",
+    "st": { "at": "2027-03-05T08:40:00+01:00", "txt": "In orario", "dep": "…", "arr": "…", "note": "gate A12" }
+  }
+]
+```
+
+| Campo | Cosa è |
+|---|---|
+| `tk` | id del biglietto in `t`: il suo `code` compare come "Copia codice" |
+| `dep`, `arr` | orari previsti, con il fuso dell'aeroporto |
+| `live` | pagina dello stato in tempo reale. FlightStats vuole il codice ICAO della compagnia quando quello IATA non trova il volo (per esempio `WMT` per Wizz Air Malta) |
+| `st` | ultimo controllo fatto a mano: `at` quando, `txt` stato breve ("In orario", "Ritardo 40 min", "Cancellato"), `dep`/`arr` orari stimati se cambiano, `note` dettagli. Senza `st` il riquadro dice "Stato da controllare" |
+

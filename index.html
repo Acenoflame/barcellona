@@ -32,6 +32,20 @@ button{font:inherit;color:inherit}
 .who.active{background:#d4ead9;border-color:#d4ead9}
 .content{padding:18px 16px 30px}
 .card-light{background:var(--ivory);color:var(--ink);border-radius:18px;padding:17px;margin-bottom:18px}
+.flight .fhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px}
+.flight .fno{font-size:22px;font-weight:750;letter-spacing:-.3px}
+.flight .pill{font-size:13px;font-weight:700;border-radius:20px;padding:4px 11px;white-space:nowrap}
+.flight .pill.ok{background:#d4ead9;color:#21643a}.flight .pill.bad{background:#f6dcd5;color:#8a3b2c}.flight .pill.unk{background:#dde2dd;color:#4f5a53}
+.flight .froute{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin:12px 0 8px}
+.flight .froute div:last-child{text-align:right}
+.flight .froute b{display:block;font-size:22px;font-weight:750}
+.flight .froute small{color:#4f5a53;font-size:13px}
+.flight .froute i{font-style:normal;display:block;font-size:12.5px;font-weight:700;color:#8a3b2c}
+.flight .froute i.early{color:#21643a}
+.flight .farrow{color:#829b89;font-size:20px}
+.flight .fst{font-size:13.5px;color:#4f5a53;margin:8px 0 0}
+.flight .btn{color:#141821;border-color:#c9d0ca}
+.flight .btn.action{color:#fff;border-color:#64746a}
 .card-title{font-size:13px;color:#68716b}
 .big{font-size:24px;font-weight:750;letter-spacing:-.4px;margin:6px 0 4px;line-height:1.2}
 .sub{color:#4f5a53;font-size:14px}
@@ -165,7 +179,7 @@ textarea{width:100%;background:#3a403c;color:#f5f6f2;border:1px solid #68736b;bo
 /* Tutti i dati del viaggio stanno cifrati in data.enc.json (AES-GCM, chiave da PBKDF2).
    Il token si inserisce una volta e resta solo in questo telefono. */
 var KS='bcn26',KT='bcn26-token',DATA_URL='./trips/barcellona.enc.json';
-var TRIP,GRP,T,D,NAMES,START,PRE,NOTES,TZ='Europe/Rome';
+var TRIP,GRP,T,D,NAMES,START,PRE,NOTES,FL=[],TZ='Europe/Rome';
 function load(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
 function put(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function drop(k){try{localStorage.removeItem(k)}catch(e){}}
@@ -192,7 +206,7 @@ function lockScreen(msg){
 function unlock(token,remember){
  decrypt(token).then(function(data){
   if(remember)put(KT,token);
-  TRIP=data.trip;GRP=data.grp;T=data.t;D=data.d;NAMES=data.names;START=data.start;PRE=data.pre;NOTES=data.notes||{};TZ=data.tz||TZ;
+  TRIP=data.trip;GRP=data.grp;T=data.t;D=data.d;NAMES=data.names;START=data.start;PRE=data.pre;NOTES=data.notes||{};FL=data.fl||[];TZ=data.tz||TZ;
   document.getElementById('tagline').textContent=data.tagline;
   document.getElementById('nav').hidden=false;
   render(true);
@@ -300,10 +314,30 @@ function importCodes(txt){var o=JSON.parse(txt);if(!o||!o.codes)throw 0;Object.k
 var view=null;
 function counts(){var ok=0,buy=0;allIds().forEach(function(id){var s=tkSt(id);if(s==='ok')ok++;else if(s==='buy')buy++});return{ok:ok,buy:buy}}
 
+/* ---- Voli: riquadro in cima nei giorni di volo, con l'ultimo stato controllato e il link allo stato in tempo reale ---- */
+function hm(iso){return iso?iso.slice(11,16):''}
+function renderFlights(){
+ var now=Date.now(),h='';
+ FL.forEach(function(f){
+  var st=f.st||{},dep=Date.parse(f.dep),arr=Date.parse(f.arr),edep=st.dep?Date.parse(st.dep):dep,earr=st.arr?Date.parse(st.arr):arr;
+  if(now<dep-30*3600e3||now>earr+2*3600e3)return;
+  var ph=now<edep?'Parte tra '+dur(Math.max(1,Math.round((edep-now)/60000))):now<earr?'Dovrebbe essere in volo · arrivo verso le '+hm(st.arr||f.arr):'Dovrebbe essere atterrato';
+  var late=function(a,b){var d=Math.round((Date.parse(a)-Date.parse(b))/60000);return d>0?'<i>+'+d+' min · '+hm(a)+'</i>':d<0?'<i class="early">'+hm(a)+' previsto</i>':''};
+  var pc=!st.txt?'unk':/orario|anticipo|atterrato/i.test(st.txt)?'ok':'bad',t=T[f.tk]||{};
+  h+='<section class="card-light flight"><div class="card-title">'+esc(f.lab||'Volo')+' · '+esc(f.air||'')+'</div>'
+   +'<div class="fhead"><span class="fno">'+esc(f.no)+'</span><span class="pill '+pc+'">'+esc(st.txt||'Stato da controllare')+'</span></div>'
+   +'<div class="froute"><div><b>'+hm(f.dep)+'</b><small>'+esc(f.from)+'</small>'+(st.dep?late(st.dep,f.dep):'')+'</div><div class="farrow">→</div><div><b>'+hm(f.arr)+'</b><small>'+esc(f.to)+'</small>'+(st.arr?late(st.arr,f.arr):'')+'</div></div>'
+   +'<div class="sub">'+esc(ph)+'</div>'
+   +(st.at||st.note?'<p class="fst">'+(st.at?'Controllato alle '+esc(hm(st.at))+(st.note?': ':''):'')+esc(st.note||'')+'</p>':'')
+   +'<div class="acts">'+(f.live?'<a class="btn action" href="'+esc(f.live)+'" target="_blank" rel="noopener">Stato in tempo reale</a>':'')
+   +(f.fr24?'<a class="btn" href="'+esc(f.fr24)+'" target="_blank" rel="noopener">Flightradar24</a>':'')
+   +(t.code?'<button class="btn" data-copy="'+esc(t.code)+'" data-lab="Copia codice '+esc(t.code)+'">Copia codice '+esc(t.code)+'</button>':'')+'</div></section>'});
+ return h}
+
 function renderNow(ni,d){
  var items=d?vis(d):[],done=0;items.forEach(function(x){if(store.st[x[0]]==='done')done++});
  var c=counts();
- return '<section class="card-light"><div class="card-title">'+esc(ni.k)+'</div><div class="big">'+esc(ni.t)+'</div>'+(ni.n?'<div class="sub">'+ni.n+'</div>':'')
+ return renderFlights()+'<section class="card-light"><div class="card-title">'+esc(ni.k)+'</div><div class="big">'+esc(ni.t)+'</div>'+(ni.n?'<div class="sub">'+ni.n+'</div>':'')
   +'<div class="rule"></div><div class="stats"><div><span>Tappe fatte</span><b>'+(d?done+'/'+items.length:'–')+'</b></div><div><span>Biglietti presi</span><b>'+c.ok+'</b></div><div><span>Da prendere</span><b>'+c.buy+'</b></div></div></section>'}
 
 function renderDay(d,ni){
@@ -353,7 +387,7 @@ function render(scroll){
  var d=D.filter(function(x){return x.id===view})[0];
  document.getElementById('main').innerHTML=view==='tix'?renderTix(ni):renderDay(d,ni);
  open.forEach(function(id){var el=document.querySelector('details.info[data-id="'+id+'"]');if(el)el.open=true});
- if(scroll&&view!=='tix'&&ni.cur&&D[ni.di].id===view){var el=document.getElementById('it-'+ni.cur[0]);if(el)el.scrollIntoView({block:'center'})}
+ if(scroll&&view!=='tix'&&ni.cur&&D[ni.di].id===view&&!document.querySelector('section.flight')){var el=document.getElementById('it-'+ni.cur[0]);if(el)el.scrollIntoView({block:'center'})}
 }
 
 document.addEventListener('click',function(e){
@@ -367,7 +401,7 @@ document.addEventListener('click',function(e){
  var v=e.target.closest('[data-view]');if(v){view=v.dataset.view;render(true);if(view==='tix'||!document.querySelector('.item.cur'))window.scrollTo(0,0);return}
  var g=e.target.closest('[data-go]');if(g){view='tix';render();var el=document.getElementById('tk-'+g.dataset.go);if(el)el.scrollIntoView({block:'start'});return}
  var t=e.target.closest('[data-tk]');if(t){if(t.dataset.v)store.tk[t.dataset.tk]=t.dataset.v;else delete store.tk[t.dataset.tk];save();render();return}
- var cp=e.target.closest('[data-copy]');if(cp){copyText(cp,cp.dataset.copy,'Copia codice');return}
+ var cp=e.target.closest('[data-copy]');if(cp){copyText(cp,cp.dataset.copy,cp.dataset.lab||'Copia codice');return}
  if(e.target.id==='exp'){copyText(e.target,exportCodes(),'Copia i QR aggiunti');return}
  if(e.target.id==='impgo'){try{importCodes(document.getElementById('impt').value);render()}catch(err){e.target.textContent='Testo non valido'}return}
  if(e.target.id==='logout'){drop(KT);location.reload()}
