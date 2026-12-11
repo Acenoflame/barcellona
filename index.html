@@ -133,7 +133,7 @@ textarea{width:100%;background:#3a403c;color:#f5f6f2;border:1px solid #68736b;bo
 .vcode{width:min(86vw,62vh,460px);margin:8px auto 0}
 .vcode svg{display:block;width:100%;height:auto}
 .vcode.wide{width:100%}
-.vcode.wide img{display:block;width:100%;height:auto;image-rendering:pixelated}
+.vcode img{display:block;width:100%;height:auto;image-rendering:pixelated}
 .vcode.small{width:180px;background:#fff;padding:8px;border-radius:12px;margin:8px 0}
 .vtext{font-size:12px;color:#68716b;word-break:break-all;text-align:center;margin:10px 0 0;max-width:460px}
 .vhint{font-size:13.5px;color:#5a6172;margin:14px 0 0;text-align:center}
@@ -219,10 +219,11 @@ function people(){return NAMES}
 function who(){var w=store.who;return NAMES.some(function(p){return p[0]===w})?w:NAMES[0][0]}
 function me(){var w=who();return NAMES.filter(function(p){return p[0]===w})[0]}
 function grp(){return me()[2]}
+function gLab(g){var l=g.split(',').map(function(k){if(GRP[k])return GRP[k];var p=NAMES.filter(function(n){return n[0]===k})[0];return p?p[1]:k});if(l.length<2)return l[0]||'';var z=l.pop();return l.join(', ')+(/^[aeiouAEIOU]/.test(z)?' ed ':' e ')+z}
 function mins(h){var a=h.split(':');return (+a[0])*60+(+a[1])}
 function dur(m){return m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+m%60+' min':'')}
 function clock(){var f=new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});var o={};f.formatToParts(new Date()).forEach(function(p){o[p.type]=p.value});return{date:o.year+'-'+o.month+'-'+o.day,min:(+o.hour)*60+(+o.minute)}}
-function vis(d){var g=grp();return d.it.filter(function(x){return !x[8]||x[8]===g}).sort(function(a,b){return mins(a[1])-mins(b[1])})}
+function vis(d){var g=grp(),w=who();return d.it.filter(function(x){return !x[8]||x[8].split(',').some(function(k){return k===g||k===w})}).sort(function(a,b){return mins(a[1])-mins(b[1])})}
 
 function nowInfo(){
  var c=clock(),di=TRIP.indexOf(c.date);
@@ -259,7 +260,7 @@ function closeModal(){var m=document.getElementById('modal');m.hidden=true;m.inn
 function openViewer(id,i){
  var cs=codesFor(id);if(!cs.length)return;i=Math.max(0,Math.min(cs.length-1,+i||0));var c=cs[i],t=tick(id);
  var body=c.kind==='qr'?'<div class="vcode">'+qrSvg(c.text)+'</div><p class="vtext">'+esc(c.text.length>80?c.text.slice(0,80)+'…':c.text)+'</p>'
-  :c.kind==='img'?'<div class="vcode wide"><img src="'+esc(c.src)+'" alt="Codice"></div>'
+  :c.kind==='img'?'<div class="vcode'+(c.sq?'':' wide')+'"><img src="'+esc(c.src)+'" alt="Codice"></div>'
   :'<p class="vmsg">Questo QR non è ancora dentro l\'app. Fai uno screenshot del QR dall\'email e importalo: da lì in poi si vede anche offline.</p><div class="acts"><button class="btn action" data-import="'+id+'" data-who-imp="'+esc(c.who||'')+'">Importa screenshot</button>'+(c.url?'<a class="btn" href="'+esc(c.url)+'" target="_blank" rel="noopener">Apri l\'originale</a>':'')+'</div>';
  modal('<div class="viewer" role="dialog" aria-label="Biglietto"><div class="vtop"><div><b>'+esc(t.name)+'</b><span>'+esc(c.label||'')+(cs.length>1?' · '+(i+1)+' di '+cs.length:'')+'</span></div><button class="vx" data-close aria-label="Chiudi">Chiudi</button></div>'
   +body+(c.kind!=='url'?'<p class="vhint">Alza la luminosità al massimo prima di mostrarlo.</p>':'')
@@ -347,7 +348,7 @@ function renderDay(d,ni){
   var id=x[0],t=x[1],ttl=x[2],mv=x[3],cost=x[4],tk=x[5],info=x[6],mq=x[7],g=x[8],s=store.st[id]||'todo';
   var isCur=today&&ni.cur===x,isNx=today&&ni.nx===x,past=before||(today&&mins(t)<ni.c.min&&!isCur);
   h+='<article class="item'+(isCur?' cur':'')+(past?' past':'')+(s!=='todo'?' '+s:'')+'" id="it-'+id+'"><div class="time">'+esc(t)+'</div><div>'
-   +'<p class="ttl">'+(isCur?'<span class="tag t-now">Adesso</span>':isNx?'<span class="tag t-next">Dopo</span>':'')+(g?'<span class="tag t-grp">'+esc(GRP[g])+'</span>':'')+esc(ttl)+'</p>'
+   +'<p class="ttl">'+(isCur?'<span class="tag t-now">Adesso</span>':isNx?'<span class="tag t-next">Dopo</span>':'')+(g?'<span class="tag t-grp">'+esc(gLab(g))+'</span>':'')+esc(ttl)+'</p>'
    +((mv||cost)?'<p class="meta">'+esc(mv)+(mv&&cost?' · ':'')+esc(cost)+'</p>':'')
    +(info?'<details class="info" data-id="'+id+'"><summary>Info sul luogo</summary><p>'+esc(info)+'</p></details>':'')
    +'<div class="acts">'+qrBtn(tk)+tkBtn(tk)+(mq?'<a class="btn" href="'+esc(maps(mq))+'" target="_blank" rel="noopener">Mappa</a>':'')+'</div>'

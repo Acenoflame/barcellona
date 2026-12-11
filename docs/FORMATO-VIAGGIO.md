@@ -57,7 +57,7 @@ Ogni tappa in `it` è un array in quest'ordine:
 | 5 | biglietto | id di un biglietto in `t`, oppure vuoto |
 | 6 | sunto | 1–3 frasi sul luogo, mostrate in "Info sul luogo" |
 | 7 | mappa | testo cercato su Google Maps; vuoto = niente pulsante |
-| 8 | gruppo | opzionale: id di `grp` se la tappa è solo per un gruppo |
+| 8 | per chi | opzionale: id di un gruppo (`grp`) o di una persona (`names`), anche più di uno separati da virgola (`"anna,carla"`). Vuoto = tutti |
 
 ## Biglietti (`t`)
 
@@ -83,7 +83,7 @@ Ogni tappa in `it` è un array in quest'ordine:
 Tipi di `codes`:
 
 - `qr`: `text` è il contenuto del QR; l'app lo ridisegna, funziona offline.
-- `img`: `src` è un'immagine `data:` (codici a barre, PDF417, biglietti non QR).
+- `img`: `src` è un'immagine `data:` (codici a barre, PDF417, Data Matrix, biglietti non QR). Con `"sq": true` il visualizzatore la mostra quadrata invece che a tutta larghezza.
 - `url`: QR ancora da importare; `url` è il link all'originale. Appena qualcuno
   importa lo screenshot sul telefono, il codice locale prende il suo posto.
 
